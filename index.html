@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>야근시간 계산기</title>
+<meta name="description" content="야근시간 계산기. 출퇴근 시각을 넣으면 18:30부터의 인정 야근시간을 계산해 사유와 함께 저장하고, 날짜별 총 야근시간과 사유, 결재 여부를 보여준다. 누적 4시간은 반차, 8시간은 하루 휴가로 환산하며 휴가 사용도 기록한다. 파란 건물의 불 켜진 창문으로 누적 시간을 표시한다. Overtime tracker, comp time calculator.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=IBM+Plex+Sans+KR:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#10181e);--ink:light-dark(#15232d,#e9f1f6);--soft:light-dark(#50636f,#a6b8c3);--line:light-dark(#d5dfe5,#30414c);--field:light-dark(#f3f7f9,#1b2830);--brick:light-dark(#2c6384,#21495f);--deep:light-dark(#1b4560,#122d3d);--lit:#fff0c9;--act:light-dark(#2c6384,#8fc8e8);--actink:light-dark(#fff,#0c2230)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;overflow-x:clip;word-break:keep-all}
+h1,h2,.num{font-family:"Do Hyeon","IBM Plex Sans KR",sans-serif;font-weight:400;line-height:1.1;margin:0}
+.w{max-width:980px;margin:auto;padding-inline:max(16px,4vw)}
+button,input,select{font:inherit;color:inherit}
+button{min-height:44px;padding:8px 16px;border:1px solid var(--line);border-radius:6px;background:var(--bg);cursor:pointer}
+button.go{background:var(--act);color:var(--actink);border-color:var(--act);font-weight:600}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid var(--act);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{background:var(--brick);color:#fff;padding-block:24px 0}
+header h1{font-size:24px}
+.top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:8px 32px;margin-top:14px}
+.top .num{font-size:clamp(44px,9vw,68px)}
+.top p{margin:0}
+#conv{font-size:20px;font-weight:600}
+.house{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:clamp(6px,1.6vw,16px);background:var(--deep);padding:20px clamp(10px,2.4vw,24px) 10px;margin-top:20px;border-radius:6px 6px 0 0}
+.win{text-align:center;font-size:13px;white-space:nowrap}
+.win i{display:block;height:clamp(64px,13vw,112px);border:3px solid var(--brick);border-bottom-width:7px;background:linear-gradient(to top,var(--lit) var(--a),#ffffff59 var(--a),#ffffff59 var(--b),#00000047 var(--b));position:relative;margin-bottom:6px}
+.win i::before{content:"";position:absolute;inset:0 calc(50% - 1.5px);background:var(--brick)}
+.win i::after{content:"";position:absolute;inset:calc(42% - 1.5px) 0 auto;height:3px;background:var(--brick)}
+.win b{font-weight:600;background:#fff;color:#1b4560;border-radius:4px;padding:1px 5px}
+</style>
+<header><div class="w">
+<h1>야근시간 계산기</h1>
+<div class="top"><div><p>남은 야근시간</p><p class="num" id="left">0시간</p></div>
+<div><p id="conv">불러오는 중</p><p id="sub"></p></div></div>
+<div class="house" id="house" role="img" aria-label="하루 휴가까지 쌓인 시간"></div>
+</div></header>
+
+<style>
+nav{border-bottom:1px solid var(--line)}
+nav .w{display:flex;gap:4px}
+nav button{border:0;border-radius:0;background:none;flex:1;padding:14px 4px;border-bottom:4px solid transparent;color:var(--soft);font-weight:500}
+nav button[aria-selected=true]{color:var(--ink);border-color:var(--act);font-weight:600}
+main{padding-block:28px 72px}
+#warn{background:var(--field);border:1px solid var(--act);border-radius:6px;padding:12px 16px;margin:0 0 20px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:28px 48px}
+form{display:grid;gap:16px;align-content:start}
+label{display:grid;gap:5px;font-weight:500}
+input,select{width:100%;min-height:48px;padding:8px 12px;border:1px solid var(--line);border-radius:6px;background:var(--field)}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.pre{display:flex;flex-wrap:wrap;gap:8px}
+.pre button{padding-inline:12px}
+.res{align-self:start}
+.res .num{font-size:clamp(48px,9vw,72px);color:var(--act)}
+.res p{margin:6px 0}
+.muted{color:var(--soft)}
+details{margin-top:32px;border-top:1px solid var(--line);padding-top:8px}
+summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:500}
+</style>
+<nav><div class="w" role="tablist">
+<button role="tab" id="t-calc" data-t="calc" aria-controls="calc">계산기</button>
+<button role="tab" id="t-days" data-t="days" aria-controls="days">날짜별 현황</button>
+<button role="tab" id="t-leave" data-t="leave" aria-controls="leave">휴가 사용</button>
+</div></nav>
+<main class="w">
+<p id="warn" role="status" hidden></p>
+
+<section id="calc" role="tabpanel" aria-labelledby="t-calc">
+<div class="two">
+<form id="f">
+<label>근무 날짜<input type="date" id="date" required></label>
+<div class="pair"><label>야근 시작<input type="time" id="start" value="18:30" required></label>
+<label>퇴근<input type="time" id="end" value="21:30" required></label></div>
+<div class="pre" id="pre" aria-label="퇴근 시각 빠른 선택"></div>
+<label>야근 사유<input type="text" id="why2" maxlength="100" placeholder="예: 월말 마감 자료 작성" autocomplete="off"></label>
+<button class="go" id="save">저장하고 결재 확인</button>
+</form>
+<div class="res" aria-live="polite"><p>인정 야근시간</p><p class="num" id="out"></p><p id="why"></p><p class="muted" id="dup"></p></div>
+</div>
+<details><summary>인정 기준 바꾸기</summary>
+<div class="pair"><label>인정 시작 시각<input type="time" id="rec" value="18:30"></label>
+<label>하루 최대 인정<select id="cap"><option value="0">제한 없음</option><option value="120">2시간</option><option value="180">3시간</option><option value="240">4시간</option><option value="300">5시간</option></select></label></div>
+<p class="muted">바꾼 기준은 앞으로 저장하는 기록부터 적용돼요.</p></details>
+</section>
+
+<style>
+.mon{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.mon h2{font-size:28px;margin-right:auto}
+.sum{margin:0 0 16px}
+ul{list-style:none;margin:0;padding:0;border-top:2px solid var(--ink)}
+li{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) auto auto;gap:6px 14px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+li small{display:block;font-size:14px;color:var(--soft)}
+li .num{font-size:24px}
+li .why{color:var(--ink);overflow-wrap:anywhere}
+.ok{border-color:var(--ink);font-weight:600}
+.no{border:1px dashed var(--act);color:var(--act);font-weight:600}
+.x{border:0;color:var(--soft);padding-inline:8px;background:none}
+.none{padding:36px 0;display:block;color:var(--soft)}
+@media(max-width:560px){li{grid-template-columns:minmax(0,1fr) auto}li .st{grid-row:2;grid-column:1;justify-self:start}li .acts{grid-row:2;grid-column:2}}
+</style>
+<section id="days" role="tabpanel" aria-labelledby="t-days" hidden>
+<div class="mon"><h2 id="mname"></h2><button id="prev" aria-label="이전 달">이전</button><button id="next" aria-label="다음 달">다음</button></div>
+<p class="sum" id="msum"></p>
+<ul id="list"></ul>
+<p style="display:flex;flex-wrap:wrap;gap:8px"><button id="copy">이 달 기록 복사</button><button id="backup">백업 파일 저장</button><button id="restore">백업 불러오기</button></p>
+<input type="file" id="file" accept=".json,application/json" hidden>
+<p class="muted">기록은 지금 쓰는 브라우저에만 저장돼요. 방문 기록과 사이트 데이터를 지우면 함께 사라지니 가끔 백업해 두세요.</p>
+</section>
+
+<section id="leave" role="tabpanel" aria-labelledby="t-leave" hidden>
+<div class="two">
+<form id="g">
+<label>휴가 날짜<input type="date" id="ldate" required></label>
+<label>종류<select id="kind"><option value="240">반차 (4시간 차감)</option><option value="480">하루 휴가 (8시간 차감)</option></select></label>
+<p class="muted" id="lmsg" style="margin:0"></p>
+<button class="go" id="lsave">사용 등록하고 결재 확인</button>
+</form>
+<div><h2 style="font-size:24px;margin-bottom:12px">사용 내역</h2><ul id="llist"></ul></div>
+</div>
+</section>
+</main>
+
+<style>
+dialog{border:0;border-radius:10px;background:var(--bg);color:var(--ink);padding:24px;width:min(420px,calc(100vw - 32px))}
+dialog::backdrop{background:#08141cb3}
+dialog h2{font-size:28px}
+dialog p{margin:10px 0 18px}
+dialog div{display:grid;gap:8px}
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100vw - 32px);background:var(--ink);color:var(--bg);border-radius:8px;padding:8px 16px;display:flex;align-items:center;gap:12px;min-height:48px}
+#toast button{background:none;border-color:currentColor}
+</style>
+<dialog id="dlg" aria-labelledby="dt"><h2 id="dt">결재 받으셨나요?</h2><p id="dp"></p>
+<div><button class="go" id="yes">네, 결재 완료</button><button id="no">아직이에요</button><button id="shut" class="x">닫기</button></div></dialog>
+<div id="toast" role="status" hidden><span id="tt"></span><button id="undo">되돌리기</button></div>
+
+<script>
+{
+const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
+const p2=n=>String(n).padStart(2,'0'),iso=d=>d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate());
+const toMin=t=>{const [h,m]=t.split(':');return h*60+ +m};
+const hm=m=>{const h=Math.floor(m/60),r=m%60;return h&&r?h+'시간 '+r+'분':r?r+'분':h+'시간'};
+const dname=s=>{const [y,m,d]=s.split('-').map(Number);return m+'월 '+d+'일 ('+'일월화수목금토'[new Date(y,m-1,d).getDay()]+')'};
+const S={ot:{},leave:{}};
+const KEY='yageun-calculator-v1';
+let auto='',ready=true,tab='calc',mon=iso(new Date()).slice(0,7),touched=false,target=null,undoFn=null,tm;
+
+const calc=()=>{
+  const a=$('start').value,b=$('end').value,r=$('rec').value||'18:30',cap=+$('cap').value;
+  if(!a||!b)return{m:0,t:'시작과 퇴근 시각을 넣어 주세요.'};
+  let s=toMin(a),e=toMin(b);const k=toMin(r);
+  if(s<360)s+=1440;
+  if(e<s)e+=1440;
+  if(e>=1440&&e<s)e+=1440;
+  const f=Math.max(s,k);let m=Math.max(0,e-f);
+  if(m>720)return{m:0,t:'12시간이 넘어요. 퇴근 시각을 확인해 주세요.'};
+  if(!m)return{m,t:r+' 이후 근무만 야근으로 인정돼요.'};
+  let t=(s<k?r:a)+'부터 '+(e>=1440?'다음 날 ':'')+b+'까지';
+  if(s<k)t+=' ('+r+' 이전은 제외)';
+  if(cap&&m>cap){m=cap;t+=', 하루 최대 '+hm(cap)+' 적용'}
+  return{m,t};
+};
+const rows=k=>Object.entries(S[k]).map(([id,v])=>({id,...v})).sort((a,b)=>b.date<a.date?-1:1);
+const total=(k,f=()=>true)=>rows(k).filter(f).reduce((n,r)=>n+(+r.min||0),0);
+const left=()=>total('ot')-total('leave');
+const conv=m=>{const d=Math.floor(m/480),h=m%480>=240;return[d&&'하루 휴가 '+d+'일',h&&'반차 1회'].filter(Boolean).join(' + ')};
+
+const draw=()=>{
+  const L=left(),l=Math.max(0,L),c=calc(),old=S.ot[$('date').value],gain=tab==='calc'?Math.max(0,c.m-(old?+old.min:0)):0;
+  $('left').textContent=hm(l);
+  const r=l%480,need=r<240?240-r:480-r;
+  $('conv').textContent=!ready?'불러오는 중':L<0?'사용한 휴가가 '+hm(-L)+' 더 많아요':conv(l)?conv(l)+' 사용 가능':'아직 휴가로 바꿀 수 없어요';
+  const w=rows('ot').filter(x=>!x.ok).length;
+  $('sub').textContent=(r<240?'반차':'하루 휴가')+'까지 '+hm(need)+(w?', 결재 대기 '+w+'건':'');
+  $('house').innerHTML=[0,1,2,3,4,5,6,7].map(i=>{const q=x=>Math.max(0,Math.min(100,(x-i*60)/.6));
+    return `<div class="win"><i style="--a:${q(r)}%;--b:${q(r+gain)}%"></i>${i===3?'<b>반차</b>':i===7?'<b>하루</b>':i+1}</div>`}).join('');
+  $('house').setAttribute('aria-label','8시간 중 '+hm(r)+' 채움. 4시간은 반차, 8시간은 하루 휴가');
+
+  $('out').textContent=hm(c.m);$('why').textContent=c.t;
+  $('dup').textContent=old?'이 날짜에 '+hm(+old.min)+' 기록이 있어요. 저장하면 새 시간으로 바뀝니다.':c.m?'저장하면 남은 시간이 '+hm(Math.max(0,L+c.m))+'이 돼요.':'';
+  $('save').disabled=!ready||!c.m||!$('date').value;
+  document.querySelectorAll('#pre button').forEach(b=>b.setAttribute('aria-pressed',b.textContent===$('end').value));
+
+  const [y,m]=mon.split('-').map(Number),R=rows('ot').filter(x=>x.date.startsWith(mon)),sum=R.reduce((n,x)=>n+ +x.min,0),okm=R.filter(x=>x.ok).reduce((n,x)=>n+ +x.min,0);
+  $('mname').textContent=y+'년 '+m+'월';
+  $('msum').textContent='총 야근 '+hm(sum)+(sum?', 결재 완료 '+hm(okm)+', 대기 '+hm(sum-okm):'');
+  $('copy').disabled=!R.length;
+  const item=(k,x,big,sm)=>`<li><div>${esc(dname(x.date))}<small>${esc(sm)}</small>${k==='ot'?`<small class="why">${esc(x.why||'사유 없음')}</small>`:''}</div><span class="num">${esc(big)}</span><button class="st ${x.ok?'ok':'no'}" data-k="${k}" data-a="ask" data-id="${esc(x.id)}">${x.ok?'결재 완료':'결재 확인'}</button><span class="acts">${k==='ot'?`<button class="x" data-k="ot" data-a="edit" data-id="${esc(x.id)}">수정</button>`:''}<button class="x" data-k="${k}" data-a="del" data-id="${esc(x.id)}">삭제</button></span></li>`;
+  $('list').innerHTML=R.map(x=>item('ot',x,hm(+x.min),x.start+' ~ '+x.end)).join('')||'<li class="none">이 달에는 야근 기록이 없어요. 계산기에서 저장하면 여기에 날짜별로 쌓입니다.</li>';
+  $('llist').innerHTML=rows('leave').map(x=>item('leave',x,+x.min===480?'하루 휴가':'반차',x.date.slice(0,4)+'년, '+hm(+x.min)+' 차감')).join('')||'<li class="none">아직 사용한 휴가가 없어요.</li>';
+  const k=+$('kind').value,can=L>=k;
+  $('lmsg').textContent=can?'사용 후 '+hm(L-k)+'이 남아요.':'남은 시간이 '+hm(k-Math.max(0,L))+' 부족해요.';
+  $('lsave').disabled=!ready||!can;
+};
+const fill=()=>{if($('why2').value===auto)$('why2').value=auto=S.ot[$('date').value]?.why||''};
+const show=t=>{tab=t;for(const b of document.querySelectorAll('nav button')){const on=b.dataset.t===t;b.setAttribute('aria-selected',on);$(b.dataset.t).hidden=!on}draw()};
+const toast=(t,fn)=>{undoFn=fn;$('tt').textContent=t;$('undo').hidden=!fn;$('toast').hidden=false;clearTimeout(tm);tm=setTimeout(()=>$('toast').hidden=true,6000)};
+const warn=t=>{$('warn').textContent=t;$('warn').hidden=!t};
+
+const isDate=v=>/^\d{4}-\d\d-\d\d$/.test(v),isTime=v=>/^\d\d:\d\d$/.test(v);
+// 저장된 값이나 백업 파일에서 올바른 기록만 골라낸다
+const clean=o=>{const out={ot:{},leave:{}};
+  for(const [id,x] of Object.entries(o?.ot||{}))if(x&&isDate(x.date)&&id===x.date&&isTime(x.start)&&isTime(x.end)&&x.min>0&&x.min<=720)out.ot[id]={date:x.date,start:x.start,end:x.end,min:+x.min,why:String(x.why||'').slice(0,100),ok:!!x.ok};
+  for(const [id,x] of Object.entries(o?.leave||{}))if(x&&isDate(x.date)&&(x.min===240||x.min===480))out.leave[id]={date:x.date,min:x.min,ok:!!x.ok};
+  return out};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({ot:S.ot,leave:S.leave,rec:$('rec').value||'18:30',cap:+$('cap').value}));return true}
+  catch(e){warn('이 브라우저에 저장할 수 없어요. 시크릿 모드라면 일반 창에서 열어 주세요.');return false}};
+const load=()=>{try{const o=JSON.parse(localStorage.getItem(KEY)||'{}');Object.assign(S,clean(o));if(isTime(o.rec))$('rec').value=o.rec;$('cap').value=String(o.cap||0);if($('cap').selectedIndex<0)$('cap').value='0'}
+  catch(e){warn('저장된 기록을 읽지 못했어요.')}};
+const put=(k,id,v)=>{if(v)S[k][id]=v;else delete S[k][id];save();draw()};
+const ask=(k,id)=>{const x=S[k][id];if(!x)return;target=[k,id];
+  $('dp').textContent=dname(x.date)+(k==='ot'?' 야근 '+hm(+x.min)+' ('+x.start+' ~ '+x.end+')'+(x.why?', 사유: '+x.why:''):' '+(+x.min===480?'하루 휴가':'반차')+' 사용')+(x.ok?'. 지금은 결재 완료로 되어 있어요.':'');
+  $('dlg').showModal()};
+const answer=ok=>{const [k,id]=target,x=S[k][id];$('dlg').close();if(x&&!!x.ok!==ok)put(k,id,{...x,ok});toast(ok?'결재 완료로 표시했어요.':'결재 대기로 두었어요.')};
+
+$('yes').onclick=()=>answer(true);$('no').onclick=()=>answer(false);$('shut').onclick=()=>$('dlg').close();
+$('undo').onclick=()=>{$('toast').hidden=true;undoFn&&undoFn()};
+$('f').onsubmit=e=>{e.preventDefault();const c=calc(),d=$('date').value,o=S.ot[d];if(!ready||!c.m||!d)return;
+  const v={date:d,start:$('start').value,end:$('end').value,min:c.m,why:$('why2').value.trim(),ok:!!(o&&o.ok&&+o.min===c.m&&o.start===$('start').value&&o.end===$('end').value)};
+  $('why2').value=auto=v.why;mon=d.slice(0,7);put('ot',d,v);ask('ot',d)};
+$('g').onsubmit=e=>{e.preventDefault();const m=+$('kind').value;if(!ready||left()<m)return;
+  const id='l'+Date.now().toString(36);put('leave',id,{date:$('ldate').value,min:m,ok:false});ask('leave',id)};
+$('pre').innerHTML=['20:30','21:30','22:30','23:30'].map(t=>`<button type="button">${t}</button>`).join('');
+$('pre').onclick=e=>{if(e.target.tagName==='BUTTON'){$('end').value=e.target.textContent;draw()}};
+$('date').addEventListener('input',()=>{touched=true;fill()});
+for(const i of['date','start','end','kind'])$(i).addEventListener('input',draw);
+for(const i of['rec','cap'])$(i).addEventListener('change',()=>{draw();save()});
+document.querySelector('nav').onclick=e=>{const t=e.target.dataset.t;if(t)show(t)};
+document.querySelector('main').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;
+  const {k,a,id}=b.dataset,x=S[k][id];if(!x)return;
+  if(a==='ask')ask(k,id);
+  if(a==='edit'){$('date').value=x.date;$('start').value=x.start;$('end').value=x.end;$('why2').value=auto=x.why||'';touched=true;show('calc');$('end').focus()}
+  if(a==='del'){put(k,id,null);toast(dname(x.date)+' 기록을 지웠어요.',()=>put(k,id,x))}});
+const move=n=>{const [y,m]=mon.split('-').map(Number);mon=iso(new Date(y,m-1+n,1)).slice(0,7);draw()};
+$('prev').onclick=()=>move(-1);$('next').onclick=()=>move(1);
+$('copy').onclick=()=>{const R=rows('ot').filter(x=>x.date.startsWith(mon)).reverse();
+  navigator.clipboard.writeText(['날짜\t시작\t퇴근\t인정시간\t사유\t결재',...R.map(x=>[x.date,x.start,x.end,hm(+x.min),x.why||'',x.ok?'완료':'대기'].join('\t'))].join('\n')).then(()=>toast('복사했어요. 엑셀에 붙여넣을 수 있어요.'),()=>toast('복사하지 못했어요.'))};
+const today=()=>{if(!touched&&$('date').value!==iso(new Date())){$('date').value=iso(new Date());fill();draw()}};
+document.addEventListener('visibilitychange',()=>document.hidden||today());
+
+$('backup').onclick=()=>{const u=URL.createObjectURL(new Blob([JSON.stringify({ot:S.ot,leave:S.leave},null,1)],{type:'application/json'})),l=document.createElement('a');
+  l.href=u;l.download='야근기록_'+iso(new Date())+'.json';l.click();setTimeout(()=>URL.revokeObjectURL(u),1000)};
+$('restore').onclick=()=>$('file').click();
+$('file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+  try{const n=clean(JSON.parse(await f.text())),c=Object.keys(n.ot).length+Object.keys(n.leave).length;if(!c)throw 0;
+    const old={ot:{...S.ot},leave:{...S.leave}};
+    Object.assign(S.ot,n.ot);Object.assign(S.leave,n.leave);save();fill();draw();
+    toast('기록 '+c+'건을 불러왔어요.',()=>{Object.assign(S,old);save();draw()})}
+  catch(x){toast('야근 기록 백업 파일이 아니에요.')}};
+addEventListener('storage',e=>{if(e.key===KEY){load();draw()}});
+load();$('ldate').value=iso(new Date());today();fill();show(tab);
+}
+</script>
+</body>
+</html>
