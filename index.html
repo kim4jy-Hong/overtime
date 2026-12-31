@@ -56,8 +56,6 @@ form{display:grid;gap:16px;align-content:start}
 label{display:grid;gap:5px;font-weight:500}
 input,select{width:100%;min-height:48px;padding:8px 12px;border:1px solid var(--line);border-radius:6px;background:var(--field)}
 .pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-.pre{display:flex;flex-wrap:wrap;gap:8px}
-.pre button{padding-inline:12px}
 .res{align-self:start}
 .res .num{font-size:clamp(48px,9vw,72px);color:var(--act)}
 .res p{margin:6px 0}
@@ -79,7 +77,6 @@ summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weig
 <label>근무 날짜<input type="date" id="date" required></label>
 <div class="pair"><label>야근 시작<input type="time" id="start" value="18:30" required></label>
 <label>퇴근<input type="time" id="end" value="21:30" required></label></div>
-<div class="pre" id="pre" aria-label="퇴근 시각 빠른 선택"></div>
 <label>야근 사유<input type="text" id="why2" maxlength="100" placeholder="예: 월말 마감 자료 작성" autocomplete="off"></label>
 <button class="go" id="save">저장하고 결재 확인</button>
 </form>
@@ -186,7 +183,6 @@ const draw=()=>{
   $('out').textContent=hm(c.m);$('why').textContent=c.t;
   $('dup').textContent=old?'이 날짜에 '+hm(+old.min)+' 기록이 있어요. 저장하면 새 시간으로 바뀝니다.':c.m?'저장하면 남은 시간이 '+hm(Math.max(0,L+c.m))+'이 돼요.':'';
   $('save').disabled=!ready||!c.m||!$('date').value;
-  document.querySelectorAll('#pre button').forEach(b=>b.setAttribute('aria-pressed',b.textContent===$('end').value));
 
   const [y,m]=mon.split('-').map(Number),R=rows('ot').filter(x=>x.date.startsWith(mon)),sum=R.reduce((n,x)=>n+ +x.min,0),okm=R.filter(x=>x.ok).reduce((n,x)=>n+ +x.min,0);
   $('mname').textContent=y+'년 '+m+'월';
@@ -227,8 +223,6 @@ $('f').onsubmit=e=>{e.preventDefault();const c=calc(),d=$('date').value,o=S.ot[d
   $('why2').value=auto=v.why;mon=d.slice(0,7);put('ot',d,v);ask('ot',d)};
 $('g').onsubmit=e=>{e.preventDefault();const m=+$('kind').value;if(!ready||left()<m)return;
   const id='l'+Date.now().toString(36);put('leave',id,{date:$('ldate').value,min:m,ok:false});ask('leave',id)};
-$('pre').innerHTML=['20:30','21:30','22:30','23:30'].map(t=>`<button type="button">${t}</button>`).join('');
-$('pre').onclick=e=>{if(e.target.tagName==='BUTTON'){$('end').value=e.target.textContent;draw()}};
 $('date').addEventListener('input',()=>{touched=true;fill()});
 for(const i of['date','start','end','kind'])$(i).addEventListener('input',draw);
 for(const i of['rec','cap'])$(i).addEventListener('change',()=>{draw();save()});
